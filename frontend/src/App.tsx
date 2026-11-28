@@ -17,7 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { api } from './api';
-import type { Experiment, ExperimentCreate, WorkflowGraph } from './contracts';
+import type { Experiment, ExperimentCreate, RunCreate, WorkflowGraph } from './contracts';
 
 const fmtDate = (value: string) =>
   new Date(value).toLocaleDateString(undefined, {
@@ -37,7 +37,7 @@ const prettyKey = (key: string) => key.replace(/_/g, ' ');
 // Each click of "Log demo run" adds the next run in this story:
 // a baseline, a failure, then steady improvement. The Model lineage
 // panel and the graph fill in as the runs are added.
-const DEMO_RUNS = [
+const DEMO_RUNS: Omit<RunCreate, 'model_name'>[] = [
   { status: 'succeeded' as const, parameters: { learning_rate: 0.01, epochs: 10 }, metrics: { accuracy: 0.78, f1: 0.71 }, notes: 'Baseline model with default settings.' },
   { status: 'failed' as const, parameters: { learning_rate: 0.5, epochs: 10 }, metrics: {}, notes: 'Learning rate too high. Training diverged.' },
   { status: 'succeeded' as const, parameters: { learning_rate: 0.005, epochs: 20 }, metrics: { accuracy: 0.83, f1: 0.77 }, notes: 'Lower learning rate and more epochs.' },
