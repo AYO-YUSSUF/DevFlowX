@@ -124,8 +124,9 @@ function App() {
     [selected],
   );
   const newest = runs[0];
-  const meanF1 = runs.length
-    ? runs.reduce((sum, run) => sum + (run.metrics.f1 ?? 0), 0) / runs.length
+  const scoredRuns = runs.filter((run) => run.metrics.f1 !== undefined);
+  const meanF1 = scoredRuns.length
+    ? scoredRuns.reduce((sum, run) => sum + (run.metrics.f1 ?? 0), 0) / scoredRuns.length
     : 0;
 
   const nodes = useMemo(() => {
