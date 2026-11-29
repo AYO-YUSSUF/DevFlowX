@@ -14,7 +14,7 @@ param(
     [string]$BackendApp = "devflowx-api"
 )
 
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"
 
 function Assert-AzOk {
     if ($LASTEXITCODE -ne 0) { throw "An Azure CLI command failed. See the output above." }
