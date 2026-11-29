@@ -58,6 +58,7 @@ Defined in `backend/.env.example`. Copy it to `backend/.env` and fill it in. Nev
 | `NEO4J_DATABASE` | Database name |
 | `CORS_ORIGINS` | Comma-separated website addresses allowed to call the API |
 | `DEVFLOWX_DATA` | Path of the SQLite file (default `./data/devflowx.sqlite3`) |
+| `VITE_API_BASE` | Frontend build setting: the API address, ending in `/api` (default `http://localhost:8000/api`) |
 
 ## Secrets
 
@@ -71,7 +72,7 @@ SQLite is a file inside the container. On Azure the container's disk is wiped wh
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every push and pull request: backend tests, frontend build, and Docker image builds.
+`.github/workflows/ci.yml` runs on every push and pull request: backend tests, frontend build, and Docker image builds. The backend tests are currently placeholders, so a green backend check shows that dependencies install and the test runner works, not that the API behaves correctly.
 
 ## Azure (not yet deployed)
 
@@ -86,4 +87,9 @@ Before running `azure-deploy.ps1`:
 3. Create an AuraDB Free instance and save its connection address and password.
 4. Check current Azure pricing yourself. This guide does not state costs.
 
+Frontend note: Vite bakes the API address into the site at build time, so the frontend has to be built against the deployed API's address:
+
+    docker build --build-arg VITE_API_BASE=https://<api-address>/api ./frontend
+
+After the frontend is deployed, set the backend's `CORS_ORIGINS` to the frontend's address, otherwise the browser will block its calls to the API.
 Azure ML and AKS are documented as options only and are not deployed.
