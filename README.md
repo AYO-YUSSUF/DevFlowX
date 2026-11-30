@@ -25,7 +25,7 @@ path = kagglehub.dataset_download("wardabilal/spotify-global-music-dataset-20092
 print("Path to dataset files:", path)
 ```
 
-Start DevFlowX locally, choose an experiment, select `track_data_final.csv` (8,778 rows) from the downloaded folder, leave the target as `track_popularity`, and click **Train CSV sweep**. The models predict whether track popularity is above the file's median and compare six `max_depth` settings. The dataset stays local and should not be committed to the repo.
+Start DevFlowX locally, choose an experiment, select `backend/data/datasets/track_data_final.csv` (8,778 rows), leave the target as `track_popularity`, and click **Train CSV sweep**. The models predict whether track popularity is above the file's median and compare six `max_depth` settings. The dataset stays local and should not be committed to the repo. The test CSV in this workspace is ignored by Git.
 
 ## Run locally
 
@@ -116,6 +116,17 @@ Each person owns one reviewable slice. Build against the shared API and data con
 - Keep the app runnable without Gemini, Neo4j, or Azure credentials; use mock/local providers as needed.
 - At each check-in, report what is working, what is next, blockers, and any contract change needed.
 - If a task is blocked or unfinished, hand over its current files and notes so another teammate can continue without restarting.
+
+## Spotify CSV integration test
+
+Run from `backend/` after placing the downloaded `track_data_final.csv` in `data/datasets/`:
+
+```sh
+pip install pytest
+pytest tests/test_spotify_csv_upload.py -q
+```
+
+This dataset-backed API integration test passed locally (`1 passed`). The fixed 25% holdout sweep produced best F1 **0.784** and accuracy **0.764** at tree depth 12, using median popularity 58 as the positive-class threshold. These exploratory results are recorded for reproducibility, not as a general performance claim.
 
 ## Current limitations
 
