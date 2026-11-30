@@ -15,6 +15,7 @@ from .assistant.providers import (
 )
 from .graph import create_graph_repository
 from .graph.mock_repository import MockGraphRepository
+from .training import run_local_sweep
 from .schemas import (
     Experiment,
     ExperimentCreate,
@@ -152,6 +153,10 @@ def get_experiment(experiment_id: str):
 
 @app.post("/api/experiments/{experiment_id}/runs", response_model=Run, status_code=201)
 def create_run(experiment_id: str, payload: RunCreate):
+    return persist_run(experiment_id, payload)
+
+
+def persist_run(experiment_id: str, payload: RunCreate) -> Run:
     created, run_id = store.now(), store.create_id("run")
     with store.connect() as db:
         experiment = db.execute("SELECT * FROM experiments WHERE id=?", (experiment_id,)).fetchone()
@@ -182,6 +187,32 @@ def create_run(experiment_id: str, payload: RunCreate):
         db.execute("UPDATE experiments SET updated_at=? WHERE id=?", (created, experiment_id))
         row = db.execute("SELECT * FROM runs WHERE id=?", (run_id,)).fetchone()
         return run_from_row(row, model)
+
+
+@app.post("/api/experiments/{experiment_id}/tune", response_model=list[Run], status_code=201)
+def tune_experiment(experiment_id: str):
+    """Run a local synthetic-data sweep and record every measured trial."""
+    with store.connect() as db:
+        exists = db.execute(
+            "SELECT 1 FROM experiments WHERE id=?", (experiment_id,)
+        ).fetchone()
+    if exists is None:
+        raise HTTPException(status_code=404, detail="Experiment not found")
+
+    recorded = []
+    for trial in run_local_sweep():
+        payload = RunCreate(
+            status="succeeded",
+            parameters=trial["parameters"],
+            metrics=trial["metrics"],
+            model_name="local-logistic-regression",
+            notes=(
+                "Trained locally on synthetic-classification-v1. "
+                "This demo run does not read the experiment's dataset reference."
+            ),
+        )
+        recorded.append(persist_run(experiment_id, payload))
+    return recorded
 
 
 @app.get("/api/graph", response_model=WorkflowGraph)

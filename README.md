@@ -5,13 +5,13 @@ DevFlowX is a prototype workspace for tracking ML experiments and model versions
 ## Current demo slice
 
 - Create and inspect experiments.
-- Record demo runs, metrics, and model versions through a typed REST API.
+- Run a reproducible local hyperparameter sweep over synthetic classification data, then persist measured metrics and model-version lineage through the typed REST API.
 - View experiment/run/model relationships in the dashboard, using Neo4j when configured and a SQLite projection otherwise.
 - Ask for starter ML code or an error explanation through `/api/assistant/suggest`.
 - Run assistant examples locally in deterministic mock mode without a Gemini key; opt into Gemini from the backend.
 - Build and deploy the containerized prototype using the included Compose and Azure Container Apps guidance.
 
-The demo data is illustrative. Runs are recorded by the app and do not launch model training. A Gemini key and Azure account are not included; the live Gemini provider and Azure deployment require your own configuration.
+The seeded experiment and its original metrics are illustrative. The **Tune synthetic model** action performs six real local logistic-regression fits against a generated dataset and fixed train/test split; it does not load the experiment's dataset reference. The Gemini helper defaults to mock mode. Live Gemini and Azure deployment require your own configuration; Azure ML and AKS have not been provisioned.
 
 ## Run locally
 
@@ -47,6 +47,7 @@ The TypeScript interfaces in `frontend/src/contracts.ts` mirror the API schemas 
 | POST | `/api/experiments` | Create an experiment |
 | GET | `/api/experiments/{id}` | Get experiment with runs and model versions |
 | POST | `/api/experiments/{id}/runs` | Record a run and optional model version |
+| POST | `/api/experiments/{id}/tune` | Train and record a six-value local sweep on synthetic data |
 | GET | `/api/graph` | Get graph-shaped workflow data for visualization |
 | POST | `/api/assistant/suggest` | Generate starter code or explain an ML error |
 | GET | `/api/health` | Health check |
@@ -63,18 +64,18 @@ The TypeScript interfaces in `frontend/src/contracts.ts` mirror the API schemas 
 
 Each person owns one reviewable slice. Build against the shared API and data contracts above, keep the local demo working, and include a short handoff note with changed files, run steps, decisions, and known gaps.
 
-### Savage — UI and experiment dashboard (dashboard merged to `main`)
+### Savage — UI and experiment dashboard (integrated in `main`)
 
 - **Build:** polish the experiment list/detail and create form, run status, and a simple hyperparameter visualization. Use mock data if an API field is not ready; coordinate contract changes before depending on them.
 - **Deliver:** UI changes, screenshots or a short walkthrough, and the API fields/endpoints the UI needs.
 - **Done when:** a user can create and inspect an experiment in the local demo, with validation plus empty, loading, and error states.
 - **Start in:** `frontend/src/App.tsx` and `frontend/src/styles.css`.
 - **Keep in scope:** prioritize the form, dashboard, and chart; leave drag-and-drop pipeline editing for later.
-- **Current worktree update:** an editable F1-versus-numeric-setting chart is implemented on `gemini-assistant-prototype` by the project maintainer; it is not attributed to Savage.
+- **Integrated:** experiment dashboard, run history, and F1-versus-numeric-setting chart. The local sweep adds real measured runs to the view.
 
 ### TAh — Gemini-assisted ML helper (integrated in `main`)
 
-- **Current worktree:** starter-code and error-explanation flows, a deterministic local mock, a server-side Gemini provider are implemented on the `gemini-assistant-prototype` branch by the project maintainer. 
+- **Integrated:** starter-code and error-explanation flows, deterministic local mock, and server-side Gemini provider.
 - **API:** `POST /api/assistant/suggest`; contract in `backend/app/schemas.py` and `frontend/src/contracts.ts`.
 - **Configuration:** `AI_PROVIDER=mock` by default; set `AI_PROVIDER=gemini`, `GEMINI_API_KEY`, and optionally `GEMINI_MODEL` in `backend/.env` to use Gemini.
 - **Handoff:** configure a Gemini key for a live provider demo, and keep keys out of frontend code and version control.
@@ -103,4 +104,4 @@ Each person owns one reviewable slice. Build against the shared API and data con
 
 ## Current limitations
 
-This is a course-project prototype. It has no authentication, multi-user collaboration, production data controls, or measured performance claims. The Azure Container Apps files document a deployment path but do not establish an Azure ML/AKS production deployment. Generated code suggestions must be reviewed by a person.
+This is a course-project prototype. It has no authentication, multi-user collaboration, production data controls, or measured performance claims. The Azure Container Apps files document a deployment path but do not establish a cloud deployment; Azure ML and AKS are not provisioned. The local sweep uses synthetic data and is not evidence of performance on a real dataset. Generated code suggestions must be reviewed by a person.

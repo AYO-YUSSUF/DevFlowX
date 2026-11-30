@@ -21,6 +21,7 @@ export const api = {
   experiments: () => request<Experiment[]>('/experiments'),
   createExperiment: (payload: ExperimentCreate) => request<Experiment>('/experiments', { method: 'POST', body: JSON.stringify(payload) }),
   createRun: (id: string, payload: RunCreate) => request<Run>(`/experiments/${id}/runs`, { method: 'POST', body: JSON.stringify(payload) }),
+  tuneLocalModel: (id: string) => request<Run[]>(`/experiments/${id}/tune`, { method: 'POST' }),
   graph: () => request<WorkflowGraph>('/graph'),
   assistantSuggest: (payload: AssistantSuggestionRequest) =>
     request<AssistantSuggestionResponse>('/assistant/suggest', {

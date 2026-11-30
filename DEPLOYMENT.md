@@ -55,6 +55,8 @@ npm install
 npm run dev
 ```
 
+In the dashboard, choose an experiment and click **Tune synthetic model** to train and save six logistic-regression trials. This path needs the backend dependencies, including scikit-learn, but no Azure, Neo4j, or Gemini account. The trials use generated data rather than the experiment's dataset reference.
+
 ## Environment variables
 
 Defined in `backend/.env.example`. Copy it to `backend/.env` and fill it in. Never commit `.env`.
@@ -105,4 +107,4 @@ Frontend note: Vite bakes the API address into the site at build time, so the fr
     docker build --build-arg VITE_API_BASE=https://<api-address>/api ./frontend
 
 After the frontend is deployed, set the backend's `CORS_ORIGINS` to the frontend's address, otherwise the browser will block its calls to the API.
-Azure ML and AKS are documented as options only and are not deployed.
+Azure ML and AKS are documented as options only and are not deployed. The repository does not currently submit jobs to Azure ML or deploy model endpoints to AKS. Without an Azure subscription, keep these as project limitations; the local synthetic sweep is a working demonstration of the tuning flow, not an Azure substitute.

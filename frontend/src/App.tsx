@@ -24,7 +24,6 @@ import type {
   Experiment,
   ExperimentCreate,
   Run,
-  RunCreate,
   WorkflowGraph,
 } from './contracts';
 
@@ -43,16 +42,6 @@ const STATUS_LABEL: Record<string, string> = {
 
 const prettyKey = (key: string) => key.replace(/_/g, ' ');
 
-// Each click of "Log demo run" adds the next run in this story:
-// a baseline, a failure, then steady improvement. The Model lineage
-// panel and the graph fill in as the runs are added.
-const DEMO_RUNS: Omit<RunCreate, 'model_name'>[] = [
-  { status: 'succeeded' as const, parameters: { learning_rate: 0.01, epochs: 10 }, metrics: { accuracy: 0.78, f1: 0.71 }, notes: 'Baseline model with default settings.' },
-  { status: 'failed' as const, parameters: { learning_rate: 0.5, epochs: 10 }, metrics: {}, notes: 'Learning rate too high. Training diverged.' },
-  { status: 'succeeded' as const, parameters: { learning_rate: 0.005, epochs: 20 }, metrics: { accuracy: 0.83, f1: 0.77 }, notes: 'Lower learning rate and more epochs.' },
-  { status: 'succeeded' as const, parameters: { learning_rate: 0.001, epochs: 30 }, metrics: { accuracy: 0.88, f1: 0.84 }, notes: 'Best result so far.' },
-];
-
 type InfoKind = 'help' | 'settings' | 'workspace' | 'account';
 
 const INFO: Record<InfoKind, { title: string; body: string[] }> = {
@@ -60,8 +49,8 @@ const INFO: Record<InfoKind, { title: string; body: string[] }> = {
     title: 'How DevFlowX works',
     body: [
       '1. Create an experiment: the question you want a model to answer.',
-      '2. Log runs: every training attempt, with its settings and scores.',
-      '3. Compare runs using F1 (balance of precision and recall) and accuracy. The chart compares F1 against a numeric run setting. Closer to 1.00 is better.',
+      '2. Run a local tuning sweep: six logistic-regression trials share the same generated synthetic dataset and data split.',
+      '3. Compare measured F1 (balance of precision and recall) and accuracy. The chart compares F1 against regularization C. Closer to 1.00 is better.',
       '4. Follow the lineage: every passing run saves a numbered model version, so you can see how the model improved.',
     ],
   },
@@ -219,16 +208,12 @@ function App() {
     }
   }
 
-  async function addDemoRun() {
+  async function tuneLocalModel() {
     if (!selected) return;
 
     setBusy(true);
     try {
-      const preset = DEMO_RUNS[selected.runs.length % DEMO_RUNS.length];
-      await api.createRun(selected.id, {
-        ...preset,
-        model_name: preset.status === 'succeeded' ? 'churn-classifier' : undefined,
-      });
+      await api.tuneLocalModel(selected.id);
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not create run');
@@ -388,8 +373,8 @@ function App() {
               </p>
             </div>
             <div className="heading-actions">
-              <button className="button secondary" onClick={addDemoRun} disabled={!selected || busy}>
-                <Plus size={16} /> Log demo run
+              <button className="button secondary" onClick={tuneLocalModel} disabled={!selected || busy}>
+                <Sparkles size={15} /> {busy ? 'Training sweep…' : 'Tune synthetic model'}
               </button>
               <button className="button primary" onClick={() => setShowCreate(true)} disabled={busy}>
                 <Plus size={16} /> New experiment
@@ -507,7 +492,7 @@ function App() {
                     {!runs.length && (
                       <tr>
                         <td colSpan={6} className="empty-state">
-                          No runs yet. Click "Log demo run" to add the first one.
+                          No runs yet. Run a local synthetic-data sweep to record measured trials.
                         </td>
                       </tr>
                     )}
@@ -519,7 +504,7 @@ function App() {
 
               <div className="panel-footer">
                 <span>Showing {showAllRuns ? runs.length : Math.min(runs.length, 5)} of {runs.length} runs</span>
-                <span><i className="legend-dot" /> Results are demo records until connected to training</span>
+                <span><i className="legend-dot" /> Seeded scores are examples; new trials train on synthetic data</span>
               </div>
             </article>
 
