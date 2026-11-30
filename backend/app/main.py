@@ -4,15 +4,23 @@ import os
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import store
+from .assistant.providers import (
+    AssistantConfigurationError,
+    AssistantProviderError,
+    get_assistant_provider,
+)
 from .graph import create_graph_repository
 from .graph.mock_repository import MockGraphRepository
+from .training import run_csv_classification_sweep, run_local_sweep
 from .schemas import (
     Experiment,
     ExperimentCreate,
+    AssistantSuggestionRequest,
+    AssistantSuggestionResponse,
     GraphEdge,
     GraphNode,
     ModelVersion,
@@ -89,6 +97,24 @@ app.add_middleware(
 )
 
 
+@app.post("/api/assistant/suggest", response_model=AssistantSuggestionResponse)
+def suggest_ml_code(payload: AssistantSuggestionRequest):
+    """Return a mock or Gemini-generated ML suggestion."""
+    try:
+        provider = get_assistant_provider()
+    except AssistantConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    try:
+        return provider.suggest(payload)
+    except AssistantProviderError as exc:
+        logger.warning("ML assistant provider failed (%s)", str(exc))
+        raise HTTPException(
+            status_code=502,
+            detail="The assistant could not generate a suggestion. Check provider settings and try again.",
+        ) from exc
+
+
 @app.get("/api/health")
 def health():
     return {"status": "ok", "service": "devflowx-api"}
@@ -127,6 +153,10 @@ def get_experiment(experiment_id: str):
 
 @app.post("/api/experiments/{experiment_id}/runs", response_model=Run, status_code=201)
 def create_run(experiment_id: str, payload: RunCreate):
+    return persist_run(experiment_id, payload)
+
+
+def persist_run(experiment_id: str, payload: RunCreate) -> Run:
     created, run_id = store.now(), store.create_id("run")
     with store.connect() as db:
         experiment = db.execute("SELECT * FROM experiments WHERE id=?", (experiment_id,)).fetchone()
@@ -157,6 +187,72 @@ def create_run(experiment_id: str, payload: RunCreate):
         db.execute("UPDATE experiments SET updated_at=? WHERE id=?", (created, experiment_id))
         row = db.execute("SELECT * FROM runs WHERE id=?", (run_id,)).fetchone()
         return run_from_row(row, model)
+
+
+@app.post("/api/experiments/{experiment_id}/tune", response_model=list[Run], status_code=201)
+def tune_experiment(experiment_id: str):
+    """Run a local synthetic-data sweep and record every measured trial."""
+    with store.connect() as db:
+        exists = db.execute(
+            "SELECT 1 FROM experiments WHERE id=?", (experiment_id,)
+        ).fetchone()
+    if exists is None:
+        raise HTTPException(status_code=404, detail="Experiment not found")
+
+    recorded = []
+    for trial in run_local_sweep():
+        payload = RunCreate(
+            status="succeeded",
+            parameters=trial["parameters"],
+            metrics=trial["metrics"],
+            model_name="local-logistic-regression",
+            notes=(
+                "Trained locally on synthetic-classification-v1. "
+                "This demo run does not read the experiment's dataset reference."
+            ),
+        )
+        recorded.append(persist_run(experiment_id, payload))
+    return recorded
+
+
+@app.post("/api/experiments/{experiment_id}/tune-csv", response_model=list[Run], status_code=201)
+async def tune_experiment_from_csv(
+    experiment_id: str,
+    file: UploadFile = File(...),
+    target_column: str = Form(...),
+):
+    """Train and record a local classification sweep from an uploaded CSV."""
+    if not (file.filename or "").lower().endswith(".csv"):
+        raise HTTPException(status_code=400, detail="Upload a .csv file.")
+    with store.connect() as db:
+        exists = db.execute(
+            "SELECT 1 FROM experiments WHERE id=?", (experiment_id,)
+        ).fetchone()
+    if exists is None:
+        raise HTTPException(status_code=404, detail="Experiment not found")
+
+    csv_bytes = await file.read(10_000_001)
+    if len(csv_bytes) > 10_000_000:
+        raise HTTPException(status_code=413, detail="CSV uploads are limited to 10 MB.")
+    try:
+        trials = run_csv_classification_sweep(csv_bytes, target_column.strip())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    model_name = f"csv-{target_column.strip().lower().replace(' ', '-')}-classifier"[:80]
+    return [
+        persist_run(
+            experiment_id,
+            RunCreate(
+                status="succeeded",
+                parameters=trial["parameters"],
+                metrics=trial["metrics"],
+                model_name=model_name,
+                notes=trial["notes"],
+            ),
+        )
+        for trial in trials
+    ]
 
 
 @app.get("/api/graph", response_model=WorkflowGraph)

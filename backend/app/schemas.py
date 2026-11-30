@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 ExperimentStatus = Literal["active", "completed", "archived"]
 RunStatus = Literal["queued", "running", "succeeded", "failed"]
+AssistantTask = Literal["starter_code", "error_explanation"]
 
 
 class ExperimentCreate(BaseModel):
@@ -76,3 +77,19 @@ class GraphEdge(BaseModel):
 class WorkflowGraph(BaseModel):
     nodes: list[GraphNode]
     edges: list[GraphEdge]
+
+
+class AssistantSuggestionRequest(BaseModel):
+    task: AssistantTask
+    language: str = Field(default="Python", min_length=1, max_length=48)
+    framework: str = Field(default="scikit-learn", max_length=80)
+    problem: str = Field(min_length=1, max_length=1600)
+    error_message: str | None = Field(default=None, max_length=2000)
+    context: str = Field(default="", max_length=2400)
+
+
+class AssistantSuggestionResponse(BaseModel):
+    provider: Literal["mock", "gemini"]
+    model: str
+    suggestion: str = Field(min_length=1, max_length=16000)
+    review_note: str = "AI-generated suggestions are examples. Review and test before use."

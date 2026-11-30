@@ -20,6 +20,16 @@ Requirements: Docker Desktop (Engine running).
 docker compose up --build
 ```
 
+Compose uses mock assistant mode by default. To use Gemini in local Compose, put these settings in an ignored root `.env` file and restart the stack:
+
+```
+AI_PROVIDER=gemini
+GEMINI_API_KEY=your-key
+GEMINI_MODEL=gemini-3.8-flash
+```
+
+Do not enable Gemini on a public deployment until authentication and request limits are in place; this prototype does not have them.
+
 - API health check: http://localhost:8000/api/health
 - API docs: http://localhost:8000/docs
 - Dashboard: http://localhost:5173
@@ -45,6 +55,10 @@ npm install
 npm run dev
 ```
 
+In the dashboard, choose an experiment and click **Tune synthetic model** to train and save six logistic-regression trials. This path needs the backend dependencies, including scikit-learn, but no Azure, Neo4j, or Gemini account. The trials use generated data rather than the experiment's dataset reference.
+
+To train from a local CSV, choose the file in the CSV dataset control, enter its numeric target column, and click **Train CSV sweep**. Files up to 10 MB are processed in memory by the backend; uploaded data and fitted estimators are not persisted. The current CSV sweep median-splits the target and reports F1 and accuracy.
+
 ## Environment variables
 
 Defined in `backend/.env.example`. Copy it to `backend/.env` and fill it in. Never commit `.env`.
@@ -58,6 +72,9 @@ Defined in `backend/.env.example`. Copy it to `backend/.env` and fill it in. Nev
 | `NEO4J_DATABASE` | Database name |
 | `CORS_ORIGINS` | Comma-separated website addresses allowed to call the API |
 | `DEVFLOWX_DATA` | Path of the SQLite file (default `./data/devflowx.sqlite3`) |
+| `AI_PROVIDER` | `mock` by default, or `gemini` to call the Gemini API |
+| `GEMINI_API_KEY` | Gemini API key; backend only, never commit or put in frontend config |
+| `GEMINI_MODEL` | Gemini model ID (default `gemini-3.8-flash`) |
 | `VITE_API_BASE` | Frontend build setting: the API address, ending in `/api` (default `http://localhost:8000/api`) |
 
 ## Secrets
@@ -92,4 +109,4 @@ Frontend note: Vite bakes the API address into the site at build time, so the fr
     docker build --build-arg VITE_API_BASE=https://<api-address>/api ./frontend
 
 After the frontend is deployed, set the backend's `CORS_ORIGINS` to the frontend's address, otherwise the browser will block its calls to the API.
-Azure ML and AKS are documented as options only and are not deployed.
+Azure ML and AKS are documented as options only and are not deployed. The repository does not currently submit jobs to Azure ML or deploy model endpoints to AKS. Without an Azure subscription, keep these as project limitations; the local synthetic sweep is a working demonstration of the tuning flow, not an Azure substitute.

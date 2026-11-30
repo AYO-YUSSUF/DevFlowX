@@ -17,8 +17,15 @@ import {
   X,
 } from 'lucide-react';
 import { api } from './api';
-import type { Experiment, ExperimentCreate, RunCreate, WorkflowGraph } from './contracts';
-import { HyperparameterChart } from './HyperparameterChart';
+import type {
+  AssistantSuggestionRequest,
+  AssistantSuggestionResponse,
+  AssistantTask,
+  Experiment,
+  ExperimentCreate,
+  Run,
+  WorkflowGraph,
+} from './contracts';
 
 const fmtDate = (value: string) =>
   new Date(value).toLocaleDateString(undefined, {
@@ -35,16 +42,6 @@ const STATUS_LABEL: Record<string, string> = {
 
 const prettyKey = (key: string) => key.replace(/_/g, ' ');
 
-// Each click of "Log demo run" adds the next run in this story:
-// a baseline, a failure, then steady improvement. The Model lineage
-// panel and the graph fill in as the runs are added.
-const DEMO_RUNS: Omit<RunCreate, 'model_name'>[] = [
-  { status: 'succeeded' as const, parameters: { learning_rate: 0.01, epochs: 10 }, metrics: { accuracy: 0.78, f1: 0.71 }, notes: 'Baseline model with default settings.' },
-  { status: 'failed' as const, parameters: { learning_rate: 0.5, epochs: 10 }, metrics: {}, notes: 'Learning rate too high. Training diverged.' },
-  { status: 'succeeded' as const, parameters: { learning_rate: 0.005, epochs: 20 }, metrics: { accuracy: 0.83, f1: 0.77 }, notes: 'Lower learning rate and more epochs.' },
-  { status: 'succeeded' as const, parameters: { learning_rate: 0.001, epochs: 30 }, metrics: { accuracy: 0.88, f1: 0.84 }, notes: 'Best result so far.' },
-];
-
 type InfoKind = 'help' | 'settings' | 'workspace' | 'account';
 
 const INFO: Record<InfoKind, { title: string; body: string[] }> = {
@@ -52,9 +49,9 @@ const INFO: Record<InfoKind, { title: string; body: string[] }> = {
     title: 'How DevFlowX works',
     body: [
       '1. Create an experiment: the question you want a model to answer.',
-      '2. Log runs: every training attempt, with its settings and scores.',
-      '3. Compare runs using F1 (balance of precision and recall) and accuracy. Closer to 1.00 is better.',
-      '4. Follow the lineage: every passing run saves a numbered model version, so you can see how the model improved.',
+      '2. Run a local tuning sweep on synthetic data, or upload a CSV and choose its numeric target column.',
+      '3. CSV mode classifies rows above the target median with six random-forest settings; compare measured F1 and accuracy in the chart.',
+      '4. Follow the lineage: each successful trial saves a numbered model version. Uploaded CSV data stays on this machine.',
     ],
   },
   settings: {
@@ -77,12 +74,18 @@ function App() {
   const [selectedId, setSelectedId] = useState('');
   const [search, setSearch] = useState('');
   const [showCreate, setShowCreate] = useState(false);
+  const [showAssistant, setShowAssistant] = useState(false);
+  const [assistantBusy, setAssistantBusy] = useState(false);
+  const [assistantError, setAssistantError] = useState('');
+  const [assistantResult, setAssistantResult] = useState<AssistantSuggestionResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [activeNav, setActiveNav] = useState<'overview' | 'models' | 'graph'>('overview');
   const [infoPanel, setInfoPanel] = useState<InfoKind | null>(null);
   const [showAllRuns, setShowAllRuns] = useState(false);
+  const [csvFile, setCsvFile] = useState<File | null>(null);
+  const [csvTarget, setCsvTarget] = useState('track_popularity');
 
   const refresh = useCallback(async () => {
     try {
@@ -102,12 +105,12 @@ function App() {
     } catch (err) {
       setError(
         err instanceof TypeError
-          ? 'Network error. Check your backend, then retry'
+          ?'Cannot reach the DevFlowX API. Check your backend and try again.'
           : err instanceof Error
             ? err.message
             : 'Could not reach the DevFlowX API',
       );
-    } finally {
+    } finally { 
       setLoading(false);
     }
   }, []);
@@ -212,22 +215,52 @@ function App() {
     }
   }
 
-  async function addDemoRun() {
+  async function tuneLocalModel() {
     if (!selected) return;
 
     setBusy(true);
     try {
-      const preset = DEMO_RUNS[selected.runs.length % DEMO_RUNS.length];
-      await api.createRun(selected.id, {
-        ...preset,
-        model_name: preset.status === 'succeeded' ? 'churn-classifier' : undefined,
-      });
+      await api.tuneLocalModel(selected.id);
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not create run');
     } finally {
       setBusy(false);
     }
+  }
+
+  async function tuneUploadedCsv() {
+    if (!selected || !csvFile || !csvTarget.trim()) return;
+    setBusy(true);
+    setError('');
+    try {
+      await api.tuneCsv(selected.id, csvFile, csvTarget.trim());
+      setCsvFile(null);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not train from CSV');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function requestAssistantSuggestion(payload: AssistantSuggestionRequest) {
+    setAssistantBusy(true);
+    setAssistantError('');
+    setAssistantResult(null);
+    try {
+      setAssistantResult(await api.assistantSuggest(payload));
+    } catch (err) {
+      setAssistantError(err instanceof Error ? err.message : 'Could not generate a suggestion');
+    } finally {
+      setAssistantBusy(false);
+    }
+  }
+
+  function openAssistant() {
+    setAssistantError('');
+    setAssistantResult(null);
+    setShowAssistant(true);
   }
 
   return (
@@ -362,14 +395,29 @@ function App() {
               </p>
             </div>
             <div className="heading-actions">
-              <button className="button secondary" onClick={addDemoRun} disabled={!selected || busy}>
-                <Plus size={16} /> Log demo run
+              <button className="button secondary" onClick={tuneLocalModel} disabled={!selected || busy}>
+                <Sparkles size={15} /> {busy ? 'Training sweep…' : 'Tune synthetic model'}
               </button>
               <button className="button primary" onClick={() => setShowCreate(true)} disabled={busy}>
                 <Plus size={16} /> New experiment
               </button>
             </div>
           </div>
+
+          <section className="csv-training" aria-label="Train from a CSV dataset">
+            <label>
+              <span>CSV dataset</span>
+              <input key={csvFile?.name ?? 'csv-empty'} type="file" accept=".csv,text/csv" onChange={(event) => setCsvFile(event.target.files?.[0] ?? null)} />
+            </label>
+            <label className="csv-target">
+              <span>Numeric target column</span>
+              <input value={csvTarget} onChange={(event) => setCsvTarget(event.target.value)} placeholder="track_popularity" />
+            </label>
+            <button className="button secondary" onClick={() => void tuneUploadedCsv()} disabled={!selected || !csvFile || !csvTarget.trim() || busy}>
+              <Activity size={15} /> {busy ? 'Training…' : 'Train CSV sweep'}
+            </button>
+            <p>Six local models classify values above the target median. CSV stays on this machine (max 10 MB).</p>
+          </section>
 
           <section className="stat-grid">
             <article className="stat-card" title="Each experiment is one question you are trying to answer with a model">
@@ -481,7 +529,7 @@ function App() {
                     {!runs.length && (
                       <tr>
                         <td colSpan={6} className="empty-state">
-                          {loading ? 'Loading...' : 'No runs yet. Click "Log demo run" to add the first one.'}
+                         {loading ? 'Loading...' : 'No runs yet. Run a local synthetic-data sweep to record measured trials.'}
                         </td>
                       </tr>
                     )}
@@ -489,9 +537,11 @@ function App() {
                 </table>
               </div>
 
+              <HyperparameterChart runs={runs} />
+
               <div className="panel-footer">
                 <span>Showing {showAllRuns ? runs.length : Math.min(runs.length, 5)} of {runs.length} runs</span>
-                <span><i className="legend-dot" /> Results are demo records until connected to training</span>
+                <span><i className="legend-dot" /> Seeded scores are examples; new trials train on synthetic data</span>
               </div>
             </article>
 
@@ -542,24 +592,15 @@ function App() {
             </article>
           </section>
 
-          <section className="panel chart-panel">
-            <div className="panel-heading">
-              <div>
-                <h3>Hyperparameter impact</h3>
-                <p>Hyperparameter vs F1 score for each run in this experiment</p>
-              </div>
-            </div>
-            <HyperparameterChart runs={runs} />
-          </section>
           <section className="assistant-banner">
             <div className="assistant-icon"><Bot size={20} /><span /></div>
             <div className="assistant-copy">
               <div className="assistant-label"><Sparkles size={13} /> DEVFLOW ASSISTANT <span>PREVIEW</span></div>
               <b>Turn your next experiment into a faster iteration.</b>
-              <p>AI code suggestions are being connected by the team. Generated code will require review before use.</p>
+              <p>Get a starter ML snippet or an error explanation. Suggestions are never run automatically.</p>
             </div>
-            <button className="button assistant-button" disabled>
-              <Sparkles size={15} /> Assistant coming soon
+            <button className="button assistant-button" onClick={openAssistant}>
+              <Sparkles size={15} /> Open assistant
             </button>
             <div className="assistant-orbit orbit-one" />
             <div className="assistant-orbit orbit-two" />
@@ -650,6 +691,16 @@ function App() {
           onSubmit={createExperiment}
         />
       )}
+
+      {showAssistant && (
+        <AssistantModal
+          busy={assistantBusy}
+          error={assistantError}
+          result={assistantResult}
+          onClose={() => setShowAssistant(false)}
+          onSubmit={requestAssistantSuggestion}
+        />
+      )}
     </div>
   );
 }
@@ -732,6 +783,231 @@ function CreateExperimentModal({
         </div>
       </form>
     </div>
+  );
+}
+
+function AssistantModal({
+  busy,
+  error,
+  result,
+  onClose,
+  onSubmit,
+}: {
+  busy: boolean;
+  error: string;
+  result: AssistantSuggestionResponse | null;
+  onClose: () => void;
+  onSubmit: (value: AssistantSuggestionRequest) => Promise<void>;
+}) {
+  const [task, setTask] = useState<AssistantTask>('starter_code');
+  const [language, setLanguage] = useState('Python');
+  const [framework, setFramework] = useState('scikit-learn');
+  const [problem, setProblem] = useState('Train a binary classifier and report F1 and accuracy');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [context, setContext] = useState('');
+
+  return (
+    <div
+      className="modal-backdrop"
+      onMouseDown={(event) => event.target === event.currentTarget && onClose()}
+    >
+      <form
+        className="modal assistant-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="ML code assistant"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const payload: AssistantSuggestionRequest = {
+            task, language, framework, problem, context,
+            ...(task === 'error_explanation' ? { error_message: errorMessage } : {}),
+          };
+          void onSubmit(payload);
+        }}
+      >
+        <div className="modal-head">
+          <div>
+            <span className="eyebrow"><Sparkles size={13} /> DEVFLOW ASSISTANT</span>
+            <h2>ML code assistant</h2>
+          </div>
+          <button type="button" className="icon-button" onClick={onClose} aria-label="Close">
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="assistant-task-toggle" role="group" aria-label="Suggestion type">
+          <button type="button" aria-pressed={task === 'starter_code'} onClick={() => setTask('starter_code')}>
+            Starter code
+          </button>
+          <button type="button" aria-pressed={task === 'error_explanation'} onClick={() => setTask('error_explanation')}>
+            Explain an error
+          </button>
+        </div>
+
+        <div className="assistant-form-row">
+          <label>
+            Language
+            <input maxLength={48} value={language} onChange={(event) => setLanguage(event.target.value)} required />
+          </label>
+          <label>
+            Framework or library
+            <input maxLength={80} value={framework} onChange={(event) => setFramework(event.target.value)} placeholder="Optional" />
+          </label>
+        </div>
+        <label>
+          {task === 'starter_code' ? 'Describe the ML task' : 'What were you trying to do?'}
+          <textarea
+            required
+            maxLength={1600}
+            value={problem}
+            onChange={(event) => setProblem(event.target.value)}
+            placeholder="Describe the model task or the step that failed"
+          />
+        </label>
+        {task === 'error_explanation' && (
+          <label>
+            Error message
+            <textarea
+              required
+              maxLength={2000}
+              value={errorMessage}
+              onChange={(event) => setErrorMessage(event.target.value)}
+              placeholder="Paste the relevant error text"
+            />
+          </label>
+        )}
+        <label>
+          Optional context
+          <textarea
+            maxLength={2400}
+            value={context}
+            onChange={(event) => setContext(event.target.value)}
+            placeholder="Relevant model details or a short code excerpt"
+          />
+        </label>
+
+        <p className="assistant-disclosure">
+          Local mock mode returns a sample without calling Google. When Gemini is configured,
+          the language, framework, task description, error, and context you enter are sent to
+          Google. Don’t include secrets or private data.
+        </p>
+        {error && <p className="assistant-error" role="alert">{error}</p>}
+        {result && (
+          <section className="assistant-result" aria-live="polite">
+            <div className="assistant-result-meta">
+              <b>{result.provider === 'gemini' ? 'GEMINI SUGGESTION' : 'MOCK EXAMPLE'}</b>
+              <span>{result.model}</span>
+            </div>
+            <pre>{result.suggestion}</pre>
+            <p>{result.review_note}</p>
+          </section>
+        )}
+
+        <div className="modal-actions">
+          <button type="button" className="button secondary" onClick={onClose}>Close</button>
+          <button className="button primary" disabled={busy || !problem.trim() || (task === 'error_explanation' && !errorMessage.trim())}>
+            <Sparkles size={15} /> {busy ? 'Generating…' : 'Generate suggestion'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function HyperparameterChart({ runs }: { runs: Run[] }) {
+  const parameterOptions = useMemo(() => {
+    const valuesByKey = new Map<string, Set<number>>();
+    runs.forEach((run) => {
+      if (run.metrics.f1 === undefined || !Number.isFinite(run.metrics.f1)) return;
+      Object.entries(run.parameters).forEach(([key, value]) => {
+        if (typeof value !== 'number' || !Number.isFinite(value)) return;
+        const values = valuesByKey.get(key) ?? new Set<number>();
+        values.add(value);
+        valuesByKey.set(key, values);
+      });
+    });
+    return [...valuesByKey.entries()]
+      .filter(([, values]) => values.size > 1)
+      .map(([key]) => key)
+      .sort((a, b) => a.localeCompare(b));
+  }, [runs]);
+  const [requestedParameter, setRequestedParameter] = useState('');
+  const parameter = parameterOptions.includes(requestedParameter)
+    ? requestedParameter
+    : parameterOptions[0] ?? '';
+  const points = useMemo(() => runs
+    .map((run, index) => ({
+      run,
+      runNumber: runs.length - index,
+      x: Number(run.parameters[parameter]),
+      y: run.metrics.f1,
+    }))
+    .filter((point) => parameter && point.x > 0 && Number.isFinite(point.x) && point.y !== undefined && Number.isFinite(point.y))
+    .sort((a, b) => a.x - b.x), [runs, parameter]);
+
+  if (!parameter || points.length < 2) {
+    return (
+      <section className="hyperparameter-chart" aria-label="Hyperparameter comparison">
+        <div className="chart-heading"><h4>Hyperparameter comparison</h4></div>
+        <p className="chart-empty">Record at least two scored runs with different numeric settings to compare F1.</p>
+      </section>
+    );
+  }
+
+  const width = 520;
+  const height = 220;
+  const plot = { left: 54, top: 16, width: 444, height: 154 };
+  const logs = points.map((point) => Math.log10(point.x));
+  let minLog = Math.min(...logs);
+  let maxLog = Math.max(...logs);
+  const padding = Math.max((maxLog - minLog) * 0.08, 0.04);
+  minLog -= padding;
+  maxLog += padding;
+  const xScale = (value: number) => plot.left + ((Math.log10(value) - minLog) / (maxLog - minLog)) * plot.width;
+  const yScale = (value: number) => plot.top + (1 - value) * plot.height;
+  const path = points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${xScale(point.x).toFixed(1)} ${yScale(point.y!).toFixed(1)}`).join(' ');
+  const xTicks = [0, 0.5, 1].map((fraction) => 10 ** (minLog + (maxLog - minLog) * fraction));
+  const formatRate = (value: number) => Number(value.toPrecision(2)).toString();
+
+  return (
+    <section className="hyperparameter-chart" aria-label="Hyperparameter comparison">
+      <div className="chart-heading">
+        <div>
+          <h4>Hyperparameter comparison</h4>
+          <p>F1 by numeric setting · logarithmic x-axis</p>
+        </div>
+        <label className="chart-select-label">
+          <span>Setting</span>
+          <select value={parameter} onChange={(event) => setRequestedParameter(event.target.value)}>
+            {parameterOptions.map((option) => <option key={option} value={option}>{prettyKey(option)}</option>)}
+          </select>
+        </label>
+      </div>
+      <svg className="hyperparameter-svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`F1 score by ${prettyKey(parameter)} on a logarithmic scale`}>
+        {[0, 0.5, 1].map((tick) => (
+          <g key={tick}>
+            <line x1={plot.left} x2={plot.left + plot.width} y1={yScale(tick)} y2={yScale(tick)} className="chart-grid-line" />
+            <text x={plot.left - 12} y={yScale(tick) + 4} textAnchor="end" className="chart-axis-text">{tick.toFixed(1)}</text>
+          </g>
+        ))}
+        <line x1={plot.left} x2={plot.left + plot.width} y1={plot.top + plot.height} y2={plot.top + plot.height} className="chart-axis-line" />
+        <path d={path} className="chart-data-line" />
+        {points.map((point) => (
+          <circle key={point.run.id} cx={xScale(point.x)} cy={yScale(point.y!)} r="5" className="chart-data-point">
+            <title>{`Run #${point.runNumber} · ${prettyKey(parameter)} ${point.x} · F1 ${point.y!.toFixed(2)}`}</title>
+          </circle>
+        ))}
+        {xTicks.map((tick, index) => (
+          <g key={`${tick}-${index}`}>
+            <line x1={plot.left + index * plot.width / 2} x2={plot.left + index * plot.width / 2} y1={plot.top + plot.height} y2={plot.top + plot.height + 4} className="chart-axis-line" />
+            <text x={plot.left + index * plot.width / 2} y={plot.top + plot.height + 20} textAnchor="middle" className="chart-axis-text">{formatRate(tick)}</text>
+          </g>
+        ))}
+        <text x={plot.left + plot.width / 2} y={height - 5} textAnchor="middle" className="chart-axis-title">{prettyKey(parameter)}</text>
+        <text x="12" y={plot.top + plot.height / 2} textAnchor="middle" className="chart-axis-title" transform={`rotate(-90 12 ${plot.top + plot.height / 2})`}>F1</text>
+      </svg>
+      <div className="chart-note">Only runs with a recorded F1 score and positive numeric values are shown.</div>
+    </section>
   );
 }
 
