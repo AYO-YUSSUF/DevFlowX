@@ -79,6 +79,7 @@ function App() {
   const [showCreate, setShowCreate] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
   const [activeNav, setActiveNav] = useState<'overview' | 'models' | 'graph'>('overview');
   const [infoPanel, setInfoPanel] = useState<InfoKind | null>(null);
   const [showAllRuns, setShowAllRuns] = useState(false);
@@ -100,10 +101,14 @@ function App() {
       setError('');
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : 'Could not reach the DevFlowX API',
+        err instanceof TypeError
+          ? 'Network error. Check your backend, then retry'
+          : err instanceof Error
+            ? err.message
+            : 'Could not reach the DevFlowX API',
       );
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -476,7 +481,7 @@ function App() {
                     {!runs.length && (
                       <tr>
                         <td colSpan={6} className="empty-state">
-                          No runs yet. Click "Log demo run" to add the first one.
+                          {loading ? 'Loading...' : 'No runs yet. Click "Log demo run" to add the first one.'}
                         </td>
                       </tr>
                     )}
