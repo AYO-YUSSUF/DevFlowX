@@ -72,12 +72,12 @@ Each person owns one reviewable slice. Build against the shared API and data con
 - **Keep in scope:** prioritize the form, dashboard, and chart; leave drag-and-drop pipeline editing for later.
 - **Current worktree update:** an editable F1-versus-numeric-setting chart is implemented on `gemini-assistant-prototype` by the project maintainer; it is not attributed to Savage.
 
-### TAh — Gemini-assisted ML helper (assigned scope; prototype prepared for TAh review)
+### TAh — Gemini-assisted ML helper (integrated in `main`)
 
-- **Current worktree:** starter-code and error-explanation flows, a deterministic local mock, a server-side Gemini provider, and a frontend review notice are implemented on the `gemini-assistant-prototype` branch by the project maintainer. These changes are not attributed to TAh and are awaiting TAh's review and any follow-up authored by TAh.
+- **Current worktree:** starter-code and error-explanation flows, a deterministic local mock, a server-side Gemini provider are implemented on the `gemini-assistant-prototype` branch by the project maintainer. 
 - **API:** `POST /api/assistant/suggest`; contract in `backend/app/schemas.py` and `frontend/src/contracts.ts`.
 - **Configuration:** `AI_PROVIDER=mock` by default; set `AI_PROVIDER=gemini`, `GEMINI_API_KEY`, and optionally `GEMINI_MODEL` in `backend/.env` to use Gemini.
-- **Handoff:** review the prompt and examples, configure a Gemini key for a live provider demo, and keep keys out of frontend code and version control.
+- **Handoff:** configure a Gemini key for a live provider demo, and keep keys out of frontend code and version control.
 - **Prototype limit:** generated suggestions are not executed or guaranteed correct. The app has no authentication or rate limiting, so do not expose Gemini mode publicly without adding access controls and usage limits.
 
 ### Tobenna — Neo4j experiment and version graph (integrated in `main`)
