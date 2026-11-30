@@ -80,6 +80,7 @@ az containerapp update `
         "NEO4J_URI=$neo4jUri" `
         "NEO4J_USERNAME=$neo4jUser" `
         "NEO4J_DATABASE=$neo4jDb" `
+        "AI_PROVIDER=mock" `
         "NEO4J_PASSWORD=secretref:neo4j-password"
 Assert-AzOk
 
