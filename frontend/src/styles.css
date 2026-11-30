@@ -94,3 +94,8 @@ button.user-card{width:100%;background:none;color:inherit;border:0;border-top:1p
 button.user-card:hover b{color:#fff}
 .sidebar button:focus-visible,.top-help:focus-visible,.quiet-button:focus-visible{outline:2px solid #a2ea68;outline-offset:2px}
 .info-line{margin:0;color:#b4bdb5;font-size:13px;line-height:1.6}
+
+.chart-panel { margin-top: 16px; }
+.hp-chart-wrap { padding: 4px 20px 16px; }
+.hp-chart { width: 100%; max-width: 560px; height: auto; display: block; }
+.hp-legend { margin: 8px 0 0; font-size: 12px; opacity: 0.7; }

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { api } from './api';
 import type { Experiment, ExperimentCreate, RunCreate, WorkflowGraph } from './contracts';
+import { HyperparameterChart } from './HyperparameterChart';
 
 const fmtDate = (value: string) =>
   new Date(value).toLocaleDateString(undefined, {
@@ -536,6 +537,15 @@ function App() {
             </article>
           </section>
 
+          <section className="panel chart-panel">
+            <div className="panel-heading">
+              <div>
+                <h3>Hyperparameter impact</h3>
+                <p>Hyperparameter vs F1 score for each run in this experiment</p>
+              </div>
+            </div>
+            <HyperparameterChart runs={runs} />
+          </section>
           <section className="assistant-banner">
             <div className="assistant-icon"><Bot size={20} /><span /></div>
             <div className="assistant-copy">
