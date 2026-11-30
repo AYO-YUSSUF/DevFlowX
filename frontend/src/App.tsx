@@ -49,9 +49,9 @@ const INFO: Record<InfoKind, { title: string; body: string[] }> = {
     title: 'How DevFlowX works',
     body: [
       '1. Create an experiment: the question you want a model to answer.',
-      '2. Run a local tuning sweep: six logistic-regression trials share the same generated synthetic dataset and data split.',
-      '3. Compare measured F1 (balance of precision and recall) and accuracy. The chart compares F1 against regularization C. Closer to 1.00 is better.',
-      '4. Follow the lineage: every passing run saves a numbered model version, so you can see how the model improved.',
+      '2. Run a local tuning sweep on synthetic data, or upload a CSV and choose its numeric target column.',
+      '3. CSV mode classifies rows above the target median with six random-forest settings; compare measured F1 and accuracy in the chart.',
+      '4. Follow the lineage: each successful trial saves a numbered model version. Uploaded CSV data stays on this machine.',
     ],
   },
   settings: {
@@ -83,6 +83,8 @@ function App() {
   const [activeNav, setActiveNav] = useState<'overview' | 'models' | 'graph'>('overview');
   const [infoPanel, setInfoPanel] = useState<InfoKind | null>(null);
   const [showAllRuns, setShowAllRuns] = useState(false);
+  const [csvFile, setCsvFile] = useState<File | null>(null);
+  const [csvTarget, setCsvTarget] = useState('track_popularity');
 
   const refresh = useCallback(async () => {
     try {
@@ -217,6 +219,21 @@ function App() {
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not create run');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function tuneUploadedCsv() {
+    if (!selected || !csvFile || !csvTarget.trim()) return;
+    setBusy(true);
+    setError('');
+    try {
+      await api.tuneCsv(selected.id, csvFile, csvTarget.trim());
+      setCsvFile(null);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not train from CSV');
     } finally {
       setBusy(false);
     }
@@ -381,6 +398,21 @@ function App() {
               </button>
             </div>
           </div>
+
+          <section className="csv-training" aria-label="Train from a CSV dataset">
+            <label>
+              <span>CSV dataset</span>
+              <input key={csvFile?.name ?? 'csv-empty'} type="file" accept=".csv,text/csv" onChange={(event) => setCsvFile(event.target.files?.[0] ?? null)} />
+            </label>
+            <label className="csv-target">
+              <span>Numeric target column</span>
+              <input value={csvTarget} onChange={(event) => setCsvTarget(event.target.value)} placeholder="track_popularity" />
+            </label>
+            <button className="button secondary" onClick={() => void tuneUploadedCsv()} disabled={!selected || !csvFile || !csvTarget.trim() || busy}>
+              <Activity size={15} /> {busy ? 'Training…' : 'Train CSV sweep'}
+            </button>
+            <p>Six local models classify values above the target median. CSV stays on this machine (max 10 MB).</p>
+          </section>
 
           <section className="stat-grid">
             <article className="stat-card" title="Each experiment is one question you are trying to answer with a model">

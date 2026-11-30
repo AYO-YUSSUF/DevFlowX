@@ -57,6 +57,8 @@ npm run dev
 
 In the dashboard, choose an experiment and click **Tune synthetic model** to train and save six logistic-regression trials. This path needs the backend dependencies, including scikit-learn, but no Azure, Neo4j, or Gemini account. The trials use generated data rather than the experiment's dataset reference.
 
+To train from a local CSV, choose the file in the CSV dataset control, enter its numeric target column, and click **Train CSV sweep**. Files up to 10 MB are processed in memory by the backend; uploaded data and fitted estimators are not persisted. The current CSV sweep median-splits the target and reports F1 and accuracy.
+
 ## Environment variables
 
 Defined in `backend/.env.example`. Copy it to `backend/.env` and fill it in. Never commit `.env`.

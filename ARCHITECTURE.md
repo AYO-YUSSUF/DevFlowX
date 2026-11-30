@@ -31,6 +31,7 @@ IDs are opaque strings. Timestamps are ISO 8601 UTC values. Metric values are nu
 - AI suggestions use `POST /api/assistant/suggest`, with mock and Gemini providers. Do not add provider secrets to the browser bundle.
 - The graph repository preserves the `WorkflowGraph` schema returned by `GET /api/graph`; SQLite remains the local fallback.
 - `POST /api/experiments/{id}/tune` fits six logistic-regression candidates against one deterministic synthetic train/test split and records the measured metrics as runs. It intentionally does not load the experiment's dataset field or save fitted estimator files.
+- `POST /api/experiments/{id}/tune-csv` accepts a CSV up to 10 MB and a numeric target name, median-splits the target, and records six random-forest classification trials. The upload is processed in memory; text identifiers are excluded and low-cardinality categorical columns are one-hot encoded.
 - Azure contribution should document deployment configuration separately from the local startup path and keep secrets out of version control.
 
 ## Deliberate prototype limits

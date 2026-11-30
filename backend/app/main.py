@@ -4,7 +4,7 @@ import os
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import store
@@ -15,7 +15,7 @@ from .assistant.providers import (
 )
 from .graph import create_graph_repository
 from .graph.mock_repository import MockGraphRepository
-from .training import run_local_sweep
+from .training import run_csv_classification_sweep, run_local_sweep
 from .schemas import (
     Experiment,
     ExperimentCreate,
@@ -213,6 +213,46 @@ def tune_experiment(experiment_id: str):
         )
         recorded.append(persist_run(experiment_id, payload))
     return recorded
+
+
+@app.post("/api/experiments/{experiment_id}/tune-csv", response_model=list[Run], status_code=201)
+async def tune_experiment_from_csv(
+    experiment_id: str,
+    file: UploadFile = File(...),
+    target_column: str = Form(...),
+):
+    """Train and record a local classification sweep from an uploaded CSV."""
+    if not (file.filename or "").lower().endswith(".csv"):
+        raise HTTPException(status_code=400, detail="Upload a .csv file.")
+    with store.connect() as db:
+        exists = db.execute(
+            "SELECT 1 FROM experiments WHERE id=?", (experiment_id,)
+        ).fetchone()
+    if exists is None:
+        raise HTTPException(status_code=404, detail="Experiment not found")
+
+    csv_bytes = await file.read(10_000_001)
+    if len(csv_bytes) > 10_000_000:
+        raise HTTPException(status_code=413, detail="CSV uploads are limited to 10 MB.")
+    try:
+        trials = run_csv_classification_sweep(csv_bytes, target_column.strip())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    model_name = f"csv-{target_column.strip().lower().replace(' ', '-')}-classifier"[:80]
+    return [
+        persist_run(
+            experiment_id,
+            RunCreate(
+                status="succeeded",
+                parameters=trial["parameters"],
+                metrics=trial["metrics"],
+                model_name=model_name,
+                notes=trial["notes"],
+            ),
+        )
+        for trial in trials
+    ]
 
 
 @app.get("/api/graph", response_model=WorkflowGraph)

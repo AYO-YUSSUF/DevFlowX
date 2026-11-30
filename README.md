@@ -6,12 +6,26 @@ DevFlowX is a prototype workspace for tracking ML experiments and model versions
 
 - Create and inspect experiments.
 - Run a reproducible local hyperparameter sweep over synthetic classification data, then persist measured metrics and model-version lineage through the typed REST API.
+- Upload a local CSV and run a six-setting random-forest sweep to classify values above a numeric target's median.
 - View experiment/run/model relationships in the dashboard, using Neo4j when configured and a SQLite projection otherwise.
 - Ask for starter ML code or an error explanation through `/api/assistant/suggest`.
 - Run assistant examples locally in deterministic mock mode without a Gemini key; opt into Gemini from the backend.
 - Build and deploy the containerized prototype using the included Compose and Azure Container Apps guidance.
 
-The seeded experiment and its original metrics are illustrative. The **Tune synthetic model** action performs six real local logistic-regression fits against a generated dataset and fixed train/test split; it does not load the experiment's dataset reference. The Gemini helper defaults to mock mode. Live Gemini and Azure deployment require your own configuration; Azure ML and AKS have not been provisioned.
+The seeded experiment and its original metrics are illustrative. The **Tune synthetic model** action performs six real local logistic-regression fits against a generated dataset. CSV training runs locally, accepts files up to 10 MB, and stores only run parameters and metrics in SQLite; it does not save uploaded files or fitted estimators. The CSV sweep median-splits its selected numeric target, so it evaluates high-versus-low classification rather than exact-value regression. Its fixed holdout comparison is an exploratory demo, not a benchmark claim. The Gemini helper defaults to mock mode. Live Gemini and Azure deployment require your own configuration; Azure ML and AKS have not been provisioned.
+
+### Try the Spotify Kaggle dataset
+
+Download the [Spotify Global Music Dataset on Kaggle](https://www.kaggle.com/datasets/wardabilal/spotify-global-music-dataset-20092025). Install `kagglehub` in your Python environment, then download it:
+
+```python
+import kagglehub
+
+path = kagglehub.dataset_download("wardabilal/spotify-global-music-dataset-20092025")
+print("Path to dataset files:", path)
+```
+
+Start DevFlowX locally, choose an experiment, select `track_data_final.csv` (8,778 rows) from the downloaded folder, leave the target as `track_popularity`, and click **Train CSV sweep**. The models predict whether track popularity is above the file's median and compare six `max_depth` settings. The dataset stays local and should not be committed to the repo.
 
 ## Run locally
 
@@ -48,6 +62,7 @@ The TypeScript interfaces in `frontend/src/contracts.ts` mirror the API schemas 
 | GET | `/api/experiments/{id}` | Get experiment with runs and model versions |
 | POST | `/api/experiments/{id}/runs` | Record a run and optional model version |
 | POST | `/api/experiments/{id}/tune` | Train and record a six-value local sweep on synthetic data |
+| POST | `/api/experiments/{id}/tune-csv` | Upload a CSV (`file`, `target_column`) and record local classification trials |
 | GET | `/api/graph` | Get graph-shaped workflow data for visualization |
 | POST | `/api/assistant/suggest` | Generate starter code or explain an ML error |
 | GET | `/api/health` | Health check |
