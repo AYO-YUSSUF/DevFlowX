@@ -8,11 +8,18 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import store
+from .assistant.providers import (
+    AssistantConfigurationError,
+    AssistantProviderError,
+    get_assistant_provider,
+)
 from .graph import create_graph_repository
 from .graph.mock_repository import MockGraphRepository
 from .schemas import (
     Experiment,
     ExperimentCreate,
+    AssistantSuggestionRequest,
+    AssistantSuggestionResponse,
     GraphEdge,
     GraphNode,
     ModelVersion,
@@ -87,6 +94,24 @@ app.add_middleware(
     allow_origins=allowed_origins,
     allow_methods=["*"], allow_headers=["*"],
 )
+
+
+@app.post("/api/assistant/suggest", response_model=AssistantSuggestionResponse)
+def suggest_ml_code(payload: AssistantSuggestionRequest):
+    """Return a mock or Gemini-generated ML suggestion."""
+    try:
+        provider = get_assistant_provider()
+    except AssistantConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    try:
+        return provider.suggest(payload)
+    except AssistantProviderError as exc:
+        logger.warning("ML assistant provider failed (%s)", str(exc))
+        raise HTTPException(
+            status_code=502,
+            detail="The assistant could not generate a suggestion. Check provider settings and try again.",
+        ) from exc
 
 
 @app.get("/api/health")

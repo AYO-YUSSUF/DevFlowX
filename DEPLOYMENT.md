@@ -20,6 +20,16 @@ Requirements: Docker Desktop (Engine running).
 docker compose up --build
 ```
 
+Compose uses mock assistant mode by default. To use Gemini in local Compose, put these settings in an ignored root `.env` file and restart the stack:
+
+```
+AI_PROVIDER=gemini
+GEMINI_API_KEY=your-key
+GEMINI_MODEL=gemini-3.8-flash
+```
+
+Do not enable Gemini on a public deployment until authentication and request limits are in place; this prototype does not have them.
+
 - API health check: http://localhost:8000/api/health
 - API docs: http://localhost:8000/docs
 - Dashboard: http://localhost:5173
@@ -58,6 +68,9 @@ Defined in `backend/.env.example`. Copy it to `backend/.env` and fill it in. Nev
 | `NEO4J_DATABASE` | Database name |
 | `CORS_ORIGINS` | Comma-separated website addresses allowed to call the API |
 | `DEVFLOWX_DATA` | Path of the SQLite file (default `./data/devflowx.sqlite3`) |
+| `AI_PROVIDER` | `mock` by default, or `gemini` to call the Gemini API |
+| `GEMINI_API_KEY` | Gemini API key; backend only, never commit or put in frontend config |
+| `GEMINI_MODEL` | Gemini model ID (default `gemini-3.8-flash`) |
 | `VITE_API_BASE` | Frontend build setting: the API address, ending in `/api` (default `http://localhost:8000/api`) |
 
 ## Secrets

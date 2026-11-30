@@ -1,4 +1,7 @@
-import type { Experiment, ExperimentCreate, Run, RunCreate, WorkflowGraph } from './contracts';
+import type {
+  AssistantSuggestionRequest, AssistantSuggestionResponse,
+  Experiment, ExperimentCreate, Run, RunCreate, WorkflowGraph,
+} from './contracts';
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? 'http://localhost:8000/api';
 
@@ -19,4 +22,8 @@ export const api = {
   createExperiment: (payload: ExperimentCreate) => request<Experiment>('/experiments', { method: 'POST', body: JSON.stringify(payload) }),
   createRun: (id: string, payload: RunCreate) => request<Run>(`/experiments/${id}/runs`, { method: 'POST', body: JSON.stringify(payload) }),
   graph: () => request<WorkflowGraph>('/graph'),
+  assistantSuggest: (payload: AssistantSuggestionRequest) =>
+    request<AssistantSuggestionResponse>('/assistant/suggest', {
+      method: 'POST', body: JSON.stringify(payload),
+    }),
 };

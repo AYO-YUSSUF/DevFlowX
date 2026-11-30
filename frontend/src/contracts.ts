@@ -25,3 +25,19 @@ export interface RunCreate {
   status: RunStatus; metrics: Record<string, number>; parameters: Record<string, unknown>;
   model_name?: string; notes: string;
 }
+
+export type AssistantTask = 'starter_code' | 'error_explanation';
+export interface AssistantSuggestionRequest {
+  task: AssistantTask;
+  language: string;
+  framework: string;
+  problem: string;
+  error_message?: string;
+  context?: string;
+}
+export interface AssistantSuggestionResponse {
+  provider: 'mock' | 'gemini';
+  model: string;
+  suggestion: string;
+  review_note: string;
+}

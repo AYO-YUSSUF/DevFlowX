@@ -17,7 +17,16 @@ import {
   X,
 } from 'lucide-react';
 import { api } from './api';
-import type { Experiment, ExperimentCreate, RunCreate, WorkflowGraph } from './contracts';
+import type {
+  AssistantSuggestionRequest,
+  AssistantSuggestionResponse,
+  AssistantTask,
+  Experiment,
+  ExperimentCreate,
+  Run,
+  RunCreate,
+  WorkflowGraph,
+} from './contracts';
 
 const fmtDate = (value: string) =>
   new Date(value).toLocaleDateString(undefined, {
@@ -52,7 +61,7 @@ const INFO: Record<InfoKind, { title: string; body: string[] }> = {
     body: [
       '1. Create an experiment: the question you want a model to answer.',
       '2. Log runs: every training attempt, with its settings and scores.',
-      '3. Compare runs using F1 (balance of precision and recall) and accuracy. Closer to 1.00 is better.',
+      '3. Compare runs using F1 (balance of precision and recall) and accuracy. The chart compares F1 against a numeric run setting. Closer to 1.00 is better.',
       '4. Follow the lineage: every passing run saves a numbered model version, so you can see how the model improved.',
     ],
   },
@@ -76,6 +85,10 @@ function App() {
   const [selectedId, setSelectedId] = useState('');
   const [search, setSearch] = useState('');
   const [showCreate, setShowCreate] = useState(false);
+  const [showAssistant, setShowAssistant] = useState(false);
+  const [assistantBusy, setAssistantBusy] = useState(false);
+  const [assistantError, setAssistantError] = useState('');
+  const [assistantResult, setAssistantResult] = useState<AssistantSuggestionResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [activeNav, setActiveNav] = useState<'overview' | 'models' | 'graph'>('overview');
@@ -222,6 +235,25 @@ function App() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function requestAssistantSuggestion(payload: AssistantSuggestionRequest) {
+    setAssistantBusy(true);
+    setAssistantError('');
+    setAssistantResult(null);
+    try {
+      setAssistantResult(await api.assistantSuggest(payload));
+    } catch (err) {
+      setAssistantError(err instanceof Error ? err.message : 'Could not generate a suggestion');
+    } finally {
+      setAssistantBusy(false);
+    }
+  }
+
+  function openAssistant() {
+    setAssistantError('');
+    setAssistantResult(null);
+    setShowAssistant(true);
   }
 
   return (
@@ -483,6 +515,8 @@ function App() {
                 </table>
               </div>
 
+              <HyperparameterChart runs={runs} />
+
               <div className="panel-footer">
                 <span>Showing {showAllRuns ? runs.length : Math.min(runs.length, 5)} of {runs.length} runs</span>
                 <span><i className="legend-dot" /> Results are demo records until connected to training</span>
@@ -541,10 +575,10 @@ function App() {
             <div className="assistant-copy">
               <div className="assistant-label"><Sparkles size={13} /> DEVFLOW ASSISTANT <span>PREVIEW</span></div>
               <b>Turn your next experiment into a faster iteration.</b>
-              <p>AI code suggestions are being connected by the team. Generated code will require review before use.</p>
+              <p>Get a starter ML snippet or an error explanation. Suggestions are never run automatically.</p>
             </div>
-            <button className="button assistant-button" disabled>
-              <Sparkles size={15} /> Assistant coming soon
+            <button className="button assistant-button" onClick={openAssistant}>
+              <Sparkles size={15} /> Open assistant
             </button>
             <div className="assistant-orbit orbit-one" />
             <div className="assistant-orbit orbit-two" />
@@ -635,6 +669,16 @@ function App() {
           onSubmit={createExperiment}
         />
       )}
+
+      {showAssistant && (
+        <AssistantModal
+          busy={assistantBusy}
+          error={assistantError}
+          result={assistantResult}
+          onClose={() => setShowAssistant(false)}
+          onSubmit={requestAssistantSuggestion}
+        />
+      )}
     </div>
   );
 }
@@ -717,6 +761,231 @@ function CreateExperimentModal({
         </div>
       </form>
     </div>
+  );
+}
+
+function AssistantModal({
+  busy,
+  error,
+  result,
+  onClose,
+  onSubmit,
+}: {
+  busy: boolean;
+  error: string;
+  result: AssistantSuggestionResponse | null;
+  onClose: () => void;
+  onSubmit: (value: AssistantSuggestionRequest) => Promise<void>;
+}) {
+  const [task, setTask] = useState<AssistantTask>('starter_code');
+  const [language, setLanguage] = useState('Python');
+  const [framework, setFramework] = useState('scikit-learn');
+  const [problem, setProblem] = useState('Train a binary classifier and report F1 and accuracy');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [context, setContext] = useState('');
+
+  return (
+    <div
+      className="modal-backdrop"
+      onMouseDown={(event) => event.target === event.currentTarget && onClose()}
+    >
+      <form
+        className="modal assistant-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="ML code assistant"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const payload: AssistantSuggestionRequest = {
+            task, language, framework, problem, context,
+            ...(task === 'error_explanation' ? { error_message: errorMessage } : {}),
+          };
+          void onSubmit(payload);
+        }}
+      >
+        <div className="modal-head">
+          <div>
+            <span className="eyebrow"><Sparkles size={13} /> DEVFLOW ASSISTANT</span>
+            <h2>ML code assistant</h2>
+          </div>
+          <button type="button" className="icon-button" onClick={onClose} aria-label="Close">
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="assistant-task-toggle" role="group" aria-label="Suggestion type">
+          <button type="button" aria-pressed={task === 'starter_code'} onClick={() => setTask('starter_code')}>
+            Starter code
+          </button>
+          <button type="button" aria-pressed={task === 'error_explanation'} onClick={() => setTask('error_explanation')}>
+            Explain an error
+          </button>
+        </div>
+
+        <div className="assistant-form-row">
+          <label>
+            Language
+            <input maxLength={48} value={language} onChange={(event) => setLanguage(event.target.value)} required />
+          </label>
+          <label>
+            Framework or library
+            <input maxLength={80} value={framework} onChange={(event) => setFramework(event.target.value)} placeholder="Optional" />
+          </label>
+        </div>
+        <label>
+          {task === 'starter_code' ? 'Describe the ML task' : 'What were you trying to do?'}
+          <textarea
+            required
+            maxLength={1600}
+            value={problem}
+            onChange={(event) => setProblem(event.target.value)}
+            placeholder="Describe the model task or the step that failed"
+          />
+        </label>
+        {task === 'error_explanation' && (
+          <label>
+            Error message
+            <textarea
+              required
+              maxLength={2000}
+              value={errorMessage}
+              onChange={(event) => setErrorMessage(event.target.value)}
+              placeholder="Paste the relevant error text"
+            />
+          </label>
+        )}
+        <label>
+          Optional context
+          <textarea
+            maxLength={2400}
+            value={context}
+            onChange={(event) => setContext(event.target.value)}
+            placeholder="Relevant model details or a short code excerpt"
+          />
+        </label>
+
+        <p className="assistant-disclosure">
+          Local mock mode returns a sample without calling Google. When Gemini is configured,
+          the language, framework, task description, error, and context you enter are sent to
+          Google. Don’t include secrets or private data.
+        </p>
+        {error && <p className="assistant-error" role="alert">{error}</p>}
+        {result && (
+          <section className="assistant-result" aria-live="polite">
+            <div className="assistant-result-meta">
+              <b>{result.provider === 'gemini' ? 'GEMINI SUGGESTION' : 'MOCK EXAMPLE'}</b>
+              <span>{result.model}</span>
+            </div>
+            <pre>{result.suggestion}</pre>
+            <p>{result.review_note}</p>
+          </section>
+        )}
+
+        <div className="modal-actions">
+          <button type="button" className="button secondary" onClick={onClose}>Close</button>
+          <button className="button primary" disabled={busy || !problem.trim() || (task === 'error_explanation' && !errorMessage.trim())}>
+            <Sparkles size={15} /> {busy ? 'Generating…' : 'Generate suggestion'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function HyperparameterChart({ runs }: { runs: Run[] }) {
+  const parameterOptions = useMemo(() => {
+    const valuesByKey = new Map<string, Set<number>>();
+    runs.forEach((run) => {
+      if (run.metrics.f1 === undefined || !Number.isFinite(run.metrics.f1)) return;
+      Object.entries(run.parameters).forEach(([key, value]) => {
+        if (typeof value !== 'number' || !Number.isFinite(value)) return;
+        const values = valuesByKey.get(key) ?? new Set<number>();
+        values.add(value);
+        valuesByKey.set(key, values);
+      });
+    });
+    return [...valuesByKey.entries()]
+      .filter(([, values]) => values.size > 1)
+      .map(([key]) => key)
+      .sort((a, b) => a.localeCompare(b));
+  }, [runs]);
+  const [requestedParameter, setRequestedParameter] = useState('');
+  const parameter = parameterOptions.includes(requestedParameter)
+    ? requestedParameter
+    : parameterOptions[0] ?? '';
+  const points = useMemo(() => runs
+    .map((run, index) => ({
+      run,
+      runNumber: runs.length - index,
+      x: Number(run.parameters[parameter]),
+      y: run.metrics.f1,
+    }))
+    .filter((point) => parameter && point.x > 0 && Number.isFinite(point.x) && point.y !== undefined && Number.isFinite(point.y))
+    .sort((a, b) => a.x - b.x), [runs, parameter]);
+
+  if (!parameter || points.length < 2) {
+    return (
+      <section className="hyperparameter-chart" aria-label="Hyperparameter comparison">
+        <div className="chart-heading"><h4>Hyperparameter comparison</h4></div>
+        <p className="chart-empty">Record at least two scored runs with different numeric settings to compare F1.</p>
+      </section>
+    );
+  }
+
+  const width = 520;
+  const height = 220;
+  const plot = { left: 54, top: 16, width: 444, height: 154 };
+  const logs = points.map((point) => Math.log10(point.x));
+  let minLog = Math.min(...logs);
+  let maxLog = Math.max(...logs);
+  const padding = Math.max((maxLog - minLog) * 0.08, 0.04);
+  minLog -= padding;
+  maxLog += padding;
+  const xScale = (value: number) => plot.left + ((Math.log10(value) - minLog) / (maxLog - minLog)) * plot.width;
+  const yScale = (value: number) => plot.top + (1 - value) * plot.height;
+  const path = points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${xScale(point.x).toFixed(1)} ${yScale(point.y!).toFixed(1)}`).join(' ');
+  const xTicks = [0, 0.5, 1].map((fraction) => 10 ** (minLog + (maxLog - minLog) * fraction));
+  const formatRate = (value: number) => Number(value.toPrecision(2)).toString();
+
+  return (
+    <section className="hyperparameter-chart" aria-label="Hyperparameter comparison">
+      <div className="chart-heading">
+        <div>
+          <h4>Hyperparameter comparison</h4>
+          <p>F1 by numeric setting · logarithmic x-axis</p>
+        </div>
+        <label className="chart-select-label">
+          <span>Setting</span>
+          <select value={parameter} onChange={(event) => setRequestedParameter(event.target.value)}>
+            {parameterOptions.map((option) => <option key={option} value={option}>{prettyKey(option)}</option>)}
+          </select>
+        </label>
+      </div>
+      <svg className="hyperparameter-svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`F1 score by ${prettyKey(parameter)} on a logarithmic scale`}>
+        {[0, 0.5, 1].map((tick) => (
+          <g key={tick}>
+            <line x1={plot.left} x2={plot.left + plot.width} y1={yScale(tick)} y2={yScale(tick)} className="chart-grid-line" />
+            <text x={plot.left - 12} y={yScale(tick) + 4} textAnchor="end" className="chart-axis-text">{tick.toFixed(1)}</text>
+          </g>
+        ))}
+        <line x1={plot.left} x2={plot.left + plot.width} y1={plot.top + plot.height} y2={plot.top + plot.height} className="chart-axis-line" />
+        <path d={path} className="chart-data-line" />
+        {points.map((point) => (
+          <circle key={point.run.id} cx={xScale(point.x)} cy={yScale(point.y!)} r="5" className="chart-data-point">
+            <title>{`Run #${point.runNumber} · ${prettyKey(parameter)} ${point.x} · F1 ${point.y!.toFixed(2)}`}</title>
+          </circle>
+        ))}
+        {xTicks.map((tick, index) => (
+          <g key={`${tick}-${index}`}>
+            <line x1={plot.left + index * plot.width / 2} x2={plot.left + index * plot.width / 2} y1={plot.top + plot.height} y2={plot.top + plot.height + 4} className="chart-axis-line" />
+            <text x={plot.left + index * plot.width / 2} y={plot.top + plot.height + 20} textAnchor="middle" className="chart-axis-text">{formatRate(tick)}</text>
+          </g>
+        ))}
+        <text x={plot.left + plot.width / 2} y={height - 5} textAnchor="middle" className="chart-axis-title">{prettyKey(parameter)}</text>
+        <text x="12" y={plot.top + plot.height / 2} textAnchor="middle" className="chart-axis-title" transform={`rotate(-90 12 ${plot.top + plot.height / 2})`}>F1</text>
+      </svg>
+      <div className="chart-note">Only runs with a recorded F1 score and positive numeric values are shown.</div>
+    </section>
   );
 }
 
