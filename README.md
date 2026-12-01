@@ -49,16 +49,7 @@ npm run dev
 
 Open the Vite URL printed in the terminal. The API is at `http://localhost:8000`; its interactive docs are at `/docs`.
 
-### Enable the live Gemini assistant
-
-1. In [Google AI Studio API keys](https://aistudio.google.com/api-keys), create a key and copy it. Google’s [Gemini setup guide](https://ai.google.dev/gemini-api/docs/get-started#api-keys) explains the current key flow.
-2. Copy `backend/.env.example` to `backend/.env` if you have not already done so. Set `AI_PROVIDER=gemini` and put the key after `GEMINI_API_KEY=`. Keep the key in this local, Git-ignored file; never put it in frontend variables, chat, screenshots, or GitHub.
-3. Restart the backend from the `backend/` directory so it loads the new environment: `uvicorn app.main:app --reload --port 8000`.
-4. In the dashboard, open the assistant and submit a suggestion to confirm live mode. The UI labels mock responses separately from Gemini responses.
-
-The backend sends suggestion request fields to Google when Gemini mode is enabled. Do not submit secrets, private dataset contents, or sensitive personal information. Check Google AI Studio’s usage page and current billing tier before relying on the key for a presentation.
-
-For Docker Compose, put the same settings in an ignored root `.env` file and restart the stack. The key remains server-side and must never be committed.
+The assistant defaults to mock mode. To enable Gemini for the local backend, copy `backend/.env.example` to `backend/.env`, set `AI_PROVIDER=gemini`, and add your `GEMINI_API_KEY`. For Docker Compose, set those values in an ignored root `.env` file instead. The key stays on the backend. Do not put it in frontend variables or commit it.
 
 ## Shared contracts
 
