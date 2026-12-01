@@ -22,7 +22,7 @@ Five-person team contributions are documented below. Replace each **add url here
 
 ### 🎥 Project Walkthrough - A Demo GIF
 
-![DevFlowX demo](demo.gif)
+![DevFlowX demo](Demo.gif)
 
 ---
 
