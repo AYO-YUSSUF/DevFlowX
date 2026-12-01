@@ -16,7 +16,8 @@ Five-person team contributions are documented below. Replace each **add url here
 
 ## 🚀 Live Demo
 
-- **Application URL:** LOCAL: http://127.0.0.1:5173/
+- **Application URL:** [LOCAL: http://127.0.0.1:5173/](https://devflowx-production-98cec07b.up.railway.app/)
+- Local development:  (only works after running the app on your own computer) http://127.0.0.1:5173/
 - The application is currently a local prototype. No public live deployment is configured.
 
 ### 🎥 Project Walkthrough - A Demo GIF
