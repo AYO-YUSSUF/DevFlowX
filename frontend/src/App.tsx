@@ -336,9 +336,9 @@ function App() {
           <button className="nav-item" onClick={() => setInfoPanel('settings')}><Settings2 size={17} /> Settings</button>
           <button className="nav-item" onClick={() => setInfoPanel('help')}><CircleHelp size={17} /> Help &amp; docs</button>
           <button className="user-card" onClick={() => setInfoPanel('account')}>
-            <div className="user-avatar">JD</div>
+            <div className="user-avatar">MS</div>
             <div>
-              <b>Jordan Davis</b>
+              <b>Marissa Savage</b>
               <small>ML Engineer</small>
             </div>
             <ChevronDown size={15} />
