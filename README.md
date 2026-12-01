@@ -1,22 +1,103 @@
-# DevFlowX
+# Project Title: DevFlowX
 
-DevFlowX is a prototype workspace for tracking ML experiments and model versions, with an AI helper and graph view designed to plug into the same workflow.
+DevFlowX is a prototype development workspace for machine-learning engineers. It brings experiment tracking, local hyperparameter sweeps, model-version lineage, and an AI-assisted coding helper into one dashboard. For the demonstrated Spotify dataset workflow, it trains and compares random-forest classifiers that predict whether track popularity is above the dataset median.
 
-## Current demo slice
+## 👥 Team Members & Contributions
 
-- Create and inspect experiments.
-- Run a reproducible local hyperparameter sweep over synthetic classification data, then persist measured metrics and model-version lineage through the typed REST API.
-- Upload a local CSV and run a six-setting random-forest sweep to classify values above a numeric target's median.
-- View experiment/run/model relationships in the dashboard, using Neo4j when configured and a SQLite projection otherwise.
-- Ask for starter ML code or an error explanation through `/api/assistant/suggest`.
-- Run assistant examples locally in deterministic mock mode without a Gemini key; opt into Gemini from the backend.
-- Build and deploy the containerized prototype using the included Compose and Azure Container Apps guidance.
+Five-person team contributions are documented below. Replace each **add url here** with the member's GitHub profile URL before submission. The repository history is the record of code contributions.
 
-The seeded experiment and its original metrics are illustrative. The **Tune synthetic model** action performs six real local logistic-regression fits against a generated dataset. CSV training runs locally, accepts files up to 10 MB, and stores only run parameters and metrics in SQLite; it does not save uploaded files or fitted estimators. The CSV sweep median-splits its selected numeric target, so it evaluates high-versus-low classification rather than exact-value regression. Its fixed holdout comparison is an exploratory demo, not a benchmark claim. The Gemini helper defaults to mock mode. Live Gemini and Azure deployment require your own configuration; Azure ML and AKS have not been provisioned.
+- **Project lead — AbdulQuayyum(Ayo)[GitHub Username: AYO-YUSSUF]** — CSV training flow, project coordination, and end-to-end demo.
+- **Savage [GitHub Username: sadiebird5]** — Experiment dashboard UI, experiment/run views, and hyperparameter chart.
+- **TAh [GitHub Username: Zagadad237]** — AI assistant interface and Gemini/mock provider integration.
+- **Tobenna [GitHub Username: TBONEstuff]** — Experiment/model lineage graph, Neo4j repository, and SQLite graph fallback.
+- **Pauline [GitHub Username: pekoma1]** — Containerized deployment path, CI, and Azure deployment documentation.
 
-### Try the Spotify Kaggle dataset
+---
 
-Download the [Spotify Global Music Dataset on Kaggle](https://www.kaggle.com/datasets/wardabilal/spotify-global-music-dataset-20092025). Install `kagglehub` in your Python environment, then download it:
+## 🚀 Live Demo
+
+- **Application URL:** LOCAL: http://127.0.0.1:5173/
+- The application is currently a local prototype. No public live deployment is configured.
+
+### 🎥 Project Walkthrough - A Demo GIF
+
+![DevFlowX project walkthrough](assets/demo.gif)
+
+---
+
+## ✨ What works in the current prototype
+
+- Create and inspect experiments and their runs.
+- Run a reproducible six-setting logistic-regression sweep over generated synthetic classification data.
+- Upload a local CSV and run a six-setting random-forest classification sweep.
+- View experiment, run, and model-version relationships in the dashboard. Neo4j can serve the graph; SQLite provides a local fallback.
+- Request starter ML code or an explanation of an error through the assistant endpoint. The default mock provider works without an API key; Gemini is an optional backend integration.
+- Run the frontend and API locally, or use the included Docker Compose setup.
+
+The seeded experiment and its initial metrics are illustrative. A sweep trains models locally and records measured metrics and lineage. CSV uploads up to 10 MB are processed in memory; uploaded files and fitted estimators are not persisted. For numeric targets, the CSV workflow splits labels at the target median, so the Spotify demonstration is high-versus-low classification, not exact-value popularity regression. The fixed holdout experiment is exploratory and is not a general performance claim.
+
+---
+
+## 🛠️ Installation & Setup
+
+### Prerequisites
+
+- Python 3.10 or newer and `pip`
+- Node.js 20 or newer and `npm`
+- Git
+- Optional: Docker Desktop for Compose; Neo4j credentials for a hosted graph; a Gemini API key for live assistant responses
+
+### Local Installation
+
+Clone the repository and enter its directory:
+
+```bash
+git clone https://github.com/AYO-YUSSUF/DevFlowX.git
+cd DevFlowX
+```
+
+Start the backend in a terminal:
+
+```bash
+cd backend
+python -m venv .venv
+# macOS/Linux:
+source .venv/bin/activate
+# Windows PowerShell instead:
+# .venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+In a second terminal, start the frontend:
+
+```bash
+cd frontend
+npm install
+npm run dev -- --host 127.0.0.1
+```
+
+Open the Vite URL printed in the frontend terminal (normally `http://127.0.0.1:5173`). The API is at `http://127.0.0.1:8000`; interactive API documentation is at `http://127.0.0.1:8000/docs`. Stop each process with **Ctrl+C** in its terminal.
+
+The assistant defaults to mock mode. To use Gemini locally, copy `backend/.env.example` to `backend/.env`, set `AI_PROVIDER=gemini`, and provide `GEMINI_API_KEY`. Keep credentials on the backend and out of Git. Do not expose Gemini mode publicly without authentication and request limits.
+
+### Docker Compose
+
+With Docker Desktop running, use the repository root:
+
+```bash
+docker compose up --build
+```
+
+Compose uses mock assistant mode by default. Service configuration and optional Neo4j setup are described in [DEPLOYMENT.md](DEPLOYMENT.md).
+
+---
+
+## 📊 Dataset
+
+- **Source:** [Spotify Global Music Dataset (2009–2025), Kaggle](https://www.kaggle.com/datasets/wardabilal/spotify-global-music-dataset-20092025)
+- **Demo file:** `track_data_final.csv`, 8,778 rows in the tested copy. The dataset includes track popularity and track metadata/audio-feature columns; the selected numeric target is `track_popularity`.
+- **Data pipeline:** Download the data locally with `kagglehub`, then select `track_data_final.csv` in the dashboard's CSV dataset control. The dataset is not committed to this repository. For the tested layout, place it at `backend/data/datasets/track_data_final.csv`.
 
 ```python
 import kagglehub
@@ -25,35 +106,37 @@ path = kagglehub.dataset_download("wardabilal/spotify-global-music-dataset-20092
 print("Path to dataset files:", path)
 ```
 
-Start DevFlowX locally, choose an experiment, select `backend/data/datasets/track_data_final.csv` (8,778 rows), leave the target as `track_popularity`, and click **Train CSV sweep**. The models predict whether track popularity is above the file's median and compare six `max_depth` settings. The dataset stays local and should not be committed to the repo. The test CSV in this workspace is ignored by Git.
+In DevFlowX, choose an experiment, select the CSV, set the target to `track_popularity`, and choose **Train CSV sweep**. The workflow labels tracks above the numeric target median as positive and compares six `max_depth` values. It excludes identifier/name text columns, derives year/month from release dates when present, imputes missing values, and one-hot encodes supported low-cardinality categories.
 
-## Run locally
+---
 
-Requirements: Python 3.10+ and Node.js 20+.
+## 🧠 Model Architecture & Training
 
-```sh
-cd backend
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
-```
+DevFlowX is an ML workflow tool rather than one single predictive model. Its current dataset-backed example is:
 
-In a second terminal:
+- **Algorithm:** `RandomForestClassifier`, with 100 trees per candidate and maximum depths 4, 8, 12, 16, 24, and 32.
+- **Task:** Binary classification of whether Spotify `track_popularity` is above its median (58 in the recorded dataset test).
+- **Frameworks:** Python, pandas, scikit-learn, FastAPI; React, TypeScript, and Vite for the dashboard.
+- **Preprocessing:** Median imputation for numeric columns, most-frequent imputation and one-hot encoding for eligible categorical columns, and removal of identifier/name fields from features.
+- **Training/evaluation:** A stratified 75/25 train/test split with `random_state=42`. Candidates are compared using F1 and accuracy. The split is fixed for repeatability; there is no reported epoch count or neural-network loss function because this example uses random forests.
+- **Other demo path:** The synthetic-data sweep fits six standardized logistic-regression classifiers with different `C` values. Its generated data is not the Spotify dataset.
 
-```sh
-cd frontend
-npm install
-npm run dev
-```
+---
 
-Open the Vite URL printed in the terminal. The API is at `http://localhost:8000`; its interactive docs are at `/docs`.
+## 📈 Evaluation & Results
 
-The assistant defaults to mock mode. To enable Gemini for the local backend, copy `backend/.env.example` to `backend/.env`, set `AI_PROVIDER=gemini`, and add your `GEMINI_API_KEY`. For Docker Compose, set those values in an ignored root `.env` file instead. The key stays on the backend. Do not put it in frontend variables or commit it.
+The recorded Spotify CSV integration test used the fixed 25% holdout split and selected the best of six tree-depth candidates by F1. The best candidate was depth 12:
 
-## Shared contracts
+| Metric | Training Set | Test Set (holdout) |
+| :--- | :--- | :--- |
+| F1-score | Not recorded | 0.784 |
+| Accuracy | Not recorded | 0.764 |
 
-The TypeScript interfaces in `frontend/src/contracts.ts` mirror the API schemas in `backend/app/schemas.py`. Keep IDs and field names aligned when adding UI or service integrations.
+The positive-class threshold was popularity **58**. Training metrics were not recorded, so they are marked accordingly. These results are a single exploratory run on one dataset and split, not a benchmark or a guarantee of future performance. The Spotify API integration test is documented in `backend/tests/test_spotify_csv_upload.py`; its recorded result was `1 passed`.
+
+---
+
+## 🔌 API & Service Boundaries
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -61,73 +144,41 @@ The TypeScript interfaces in `frontend/src/contracts.ts` mirror the API schemas 
 | POST | `/api/experiments` | Create an experiment |
 | GET | `/api/experiments/{id}` | Get experiment with runs and model versions |
 | POST | `/api/experiments/{id}/runs` | Record a run and optional model version |
-| POST | `/api/experiments/{id}/tune` | Train and record a six-value local sweep on synthetic data |
-| POST | `/api/experiments/{id}/tune-csv` | Upload a CSV (`file`, `target_column`) and record local classification trials |
-| GET | `/api/graph` | Get graph-shaped workflow data for visualization |
+| POST | `/api/experiments/{id}/tune` | Run and record a six-value synthetic-data sweep |
+| POST | `/api/experiments/{id}/tune-csv` | Upload a CSV and record local classification trials |
+| GET | `/api/graph` | Get workflow graph data for visualization |
 | POST | `/api/assistant/suggest` | Generate starter code or explain an ML error |
 | GET | `/api/health` | Health check |
 
-## Service boundaries
+SQLite is the local demo store. The graph API presents the same response shape from Neo4j or a SQLite-backed fallback. The assistant can use a deterministic mock or the Google Gen AI SDK. It receives suggestion request fields only; don't include secrets, personal data, or private dataset contents.
 
-- SQLite is the local demo repository. Keep API behavior independent of the storage choice.
-- The assistant provider interface supports deterministic mock mode and the Google Gen AI Python SDK. See the [Gemini quick start](https://ai.google.dev/gemini-api/docs/get-started) and [Python SDK docs](https://googleapis.github.io/python-genai/).
-- Gemini receives only the suggestion request fields. The UI discloses this before submit; users should not include secrets, personal data, or private dataset contents.
-- The graph endpoint keeps one response contract across Neo4j and SQLite fallback providers.
-- Azure deployment remains optional for local development. Never commit credentials.
+---
 
-## Team ownership handoff
+## ☁️ Deployment Status & Limitations
 
-Each person owns one reviewable slice. Build against the shared API and data contracts above, keep the local demo working, and include a short handoff note with changed files, run steps, decisions, and known gaps.
+- No live application URL is configured yet.
+- The repository documents an Azure Container Apps deployment path; Azure ML model hosting and AKS deployment are not implemented or provisioned. Persistent cloud storage is also not set up.
+- I attempted to claim Azure for Students, but sign-in required an authenticator. Account settings showed no authentication method available, so I could not complete sign-in or subscription setup. This blocked Azure deployment.
+- The prototype has no user authentication, multi-user real-time collaboration, or production data controls. The graph view demonstrates lineage; it does not implement concurrent graph merge/conflict resolution.
+- AI-generated code suggestions are not executed and must be reviewed by a person.
+- No measured 40% deployment-time, 30% debugging-time, or 25% collaboration improvement claims have been established by this prototype.
 
-### Savage — UI and experiment dashboard (integrated in `main`)
+---
 
-- **Build:** polish the experiment list/detail and create form, run status, and a simple hyperparameter visualization. Use mock data if an API field is not ready; coordinate contract changes before depending on them.
-- **Deliver:** UI changes, screenshots or a short walkthrough, and the API fields/endpoints the UI needs.
-- **Done when:** a user can create and inspect an experiment in the local demo, with validation plus empty, loading, and error states.
-- **Start in:** `frontend/src/App.tsx` and `frontend/src/styles.css`.
-- **Keep in scope:** prioritize the form, dashboard, and chart; leave drag-and-drop pipeline editing for later.
-- **Integrated:** experiment dashboard, run history, and F1-versus-numeric-setting chart. The local sweep adds real measured runs to the view.
+## 🧑‍💻 Git Workflow & Guidelines
 
-### TAh — Gemini-assisted ML helper (integrated in `main`)
+1. Create a feature branch: `git checkout -b feature/your-feature`.
+2. Pull the latest changes before starting: `git pull origin main`.
+3. Commit focused work with descriptive messages, for example: `git commit -m "Add Spotify CSV sweep"`.
+4. Push your branch and review the diff before merging.
+5. Keep `.env`, API keys, passwords, and downloaded datasets out of version control.
 
-- **Integrated:** starter-code and error-explanation flows, deterministic local mock, and server-side Gemini provider.
-- **API:** `POST /api/assistant/suggest`; contract in `backend/app/schemas.py` and `frontend/src/contracts.ts`.
-- **Configuration:** `AI_PROVIDER=mock` by default; set `AI_PROVIDER=gemini`, `GEMINI_API_KEY`, and optionally `GEMINI_MODEL` in `backend/.env` to use Gemini.
-- **Handoff:** configure a Gemini key for a live provider demo, and keep keys out of frontend code and version control.
-- **Prototype limit:** generated suggestions are not executed or guaranteed correct. The app has no authentication or rate limiting, so do not expose Gemini mode publicly without adding access controls and usage limits.
+### Team task handoff
 
-### Tobenna — Neo4j experiment and version graph (integrated in `main`)
+- **Savage — Dashboard UI:** experiment list/detail, create form, run status, and hyperparameter chart. Keep UI aligned with `frontend/src/contracts.ts` and the backend API schemas.
+- **TAh — Assistant:** assistant UI and mock/Gemini provider integration. Gemini is opt-in; keys stay in backend environment variables.
+- **Tobenna — Graph lineage:** Neo4j schema, seed/query work, and graph API integration with SQLite fallback. Concurrent change merging remains future work.
+- **Pauline — Deployment and CI:** deployment guidance and CI configuration, documenting cloud prerequisites and unprovisioned Azure services clearly.
+- **AbdulQuayyum(Ayo)— Core/integration:** CSV training workflow, end-to-end integration, and demo coordination.
 
-- **Build:** Neo4j schema and queries for experiments, runs, model versions, and parent/change relationships. Provide seed data and connect it behind the existing `GET /api/graph` response contract.
-- **Deliver:** schema note, seed script, graph repository/queries, and local setup or mock fallback.
-- **Done when:** the dashboard can trace a run to its experiment and show at least two related model versions.
-- **Keep in scope:** make version history transparent; defer automatic concurrent merge/conflict resolution.
-
-### Pauline — Azure deployment and CI (deployment path and CI in `main`)
-
-- **Build:** a reproducible deployment path appropriate to the available class account, plus CI configuration if time and repo access allow. Preserve local development as a working path.
-- **Deliver:** deployment files or a step-by-step walkthrough, environment-variable/secrets list, assumptions about Azure access and cost, and CI configuration if feasible.
-- **Done when:** another teammate can reproduce the local run and follow the documented Azure path; secrets are not committed.
-- **Keep in scope:** do not create paid cloud resources without the team's budget/access plan; clearly mark any Azure ML or AKS part that is documented or mocked rather than deployed.
-
-### Shared integration expectations
-
-- Agree on changes to `frontend/src/contracts.ts` and `backend/app/schemas.py` before relying on new fields.
-- Keep the app runnable without Gemini, Neo4j, or Azure credentials; use mock/local providers as needed.
-- At each check-in, report what is working, what is next, blockers, and any contract change needed.
-- If a task is blocked or unfinished, hand over its current files and notes so another teammate can continue without restarting.
-
-## Spotify CSV integration test
-
-Run from `backend/` after placing the downloaded `track_data_final.csv` in `data/datasets/`:
-
-```sh
-pip install pytest
-pytest tests/test_spotify_csv_upload.py -q
-```
-
-This dataset-backed API integration test passed locally (`1 passed`). The fixed 25% holdout sweep produced best F1 **0.784** and accuracy **0.764** at tree depth 12, using median popularity 58 as the positive-class threshold. These exploratory results are recorded for reproducibility, not as a general performance claim.
-
-## Current limitations
-
-This is a course-project prototype. It has no authentication, multi-user collaboration, production data controls, or measured performance claims. The Azure Container Apps files document a deployment path but do not establish a cloud deployment; Azure ML and AKS are not provisioned. I attempted to claim Azure for Students, but account sign-in required an authenticator method. The account settings reported that no authentication method was available, so I could not complete sign-in or subscription setup. This access limitation prevented Azure deployment. The local sweep uses synthetic data and is not evidence of performance on a real dataset. Generated code suggestions must be reviewed by a person.
+Shared contracts are `frontend/src/contracts.ts` and `backend/app/schemas.py`. Keep the local application usable without Gemini, Neo4j, or Azure credentials.
